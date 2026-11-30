@@ -76,3 +76,16 @@ def creer(demande: ConteneurACreer):
     ident = reponse.json()["Id"]
     session.post(f"{DOCKER_API_URL}/containers/{ident}/start", timeout=10)
     return lire(ident)
+
+@app.post("/containers/{identifiant}/stop")
+def arreter(identifiant: str):
+    conteneur = lire(identifiant)
+    reponse = session.post(
+        f"{DOCKER_API_URL}/containers/{conteneur['id']}/stop",
+        params={"t": 2},
+        timeout=30,
+    )
+    if reponse.status_code == 304:
+        raise HTTPException(status_code=409, detail="Le conteneur est déjà arrêté")
+    reponse.raise_for_status()
+    return lire(identifiant)
