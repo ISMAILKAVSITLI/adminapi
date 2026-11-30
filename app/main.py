@@ -1,9 +1,10 @@
-from fastapi import FastAPI, HTTPException, Response
+from fastapi import FastAPI, HTTPException, Response, Depends
 import requests
 import os
 import json
 from typing import Literal
 from pydantic import BaseModel, Field
+from app.securite import exiger_lecture, exiger_admin
 
 DOCKER_API_URL = os.environ.get("DOCKER_API_URL", "http://127.0.0.1:2375")
 session = requests.Session()
@@ -23,7 +24,7 @@ def health_check():
     return {"status": "ok"}
 
 @app.get("/containers")
-def get_containers():
+def get_containers(role: str = Depends(exiger_lecture)):
     reponse = session.get( 
             f"{DOCKER_API_URL}/containers/json",
             params={"all": "true", "filters": json.dumps({"label": ["adminapi.managed=true"]})},
@@ -42,7 +43,7 @@ def get_containers():
     return resultats
 
 @app.get("/containers/{identifiant}")
-def lire(identifiant: str):
+def lire(identifiant: str, role: str = Depends(exiger_lecture)):
     reponse = session.get(
         f"{DOCKER_API_URL}/containers/{identifiant}/json",
         timeout=10,
@@ -62,7 +63,7 @@ def lire(identifiant: str):
 
 
 @app.post("/containers", status_code=201)
-def creer(demande: ConteneurACreer):
+def creer(demande: ConteneurACreer, role: str = Depends(exiger_admin)):
     corps = {"Image": demande.image, "Labels": {"adminapi.managed": "true"}}
     reponse = session.post(
         f"{DOCKER_API_URL}/containers/create",
@@ -78,7 +79,7 @@ def creer(demande: ConteneurACreer):
     return lire(ident)
 
 @app.post("/containers/{identifiant}/stop")
-def arreter(identifiant: str):
+def arreter(identifiant: str, role: str = Depends(exiger_admin)):
     conteneur = lire(identifiant)
     reponse = session.post(
         f"{DOCKER_API_URL}/containers/{conteneur['id']}/stop",
@@ -92,7 +93,7 @@ def arreter(identifiant: str):
 
 
 @app.post("/containers/{identifiant}/start")
-def start(identifiant: str):
+def start(identifiant: str, role: str = Depends(exiger_admin)):
     conteneur = lire(identifiant)
     reponse = session.post(
         f"{DOCKER_API_URL}/containers/{conteneur['id']}/start",
@@ -105,7 +106,7 @@ def start(identifiant: str):
 
 
 @app.delete("/containers/{identifiant}", status_code=204)
-def supprimer(identifiant: str):
+def supprimer(identifiant: str, role: str = Depends(exiger_admin)):
     conteneur = lire(identifiant)
     reponse = session.delete(
         f"{DOCKER_API_URL}/containers/{conteneur['id']}",
