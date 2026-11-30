@@ -5,6 +5,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 API_TOKEN_ADMIN = os.environ["API_TOKEN_ADMIN"]
 API_TOKEN_READER = os.environ["API_TOKEN_READER"]
+WEBHOOK_SECRET = os.environ["WEBHOOK_SECRET"]
 
 bearer = HTTPBearer(auto_error=False)
 
