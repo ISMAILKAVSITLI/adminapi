@@ -1,4 +1,4 @@
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Response
 import requests
 import os
 import json
@@ -102,3 +102,15 @@ def start(identifiant: str):
         raise HTTPException(status_code=409, detail="Le conteneur est déjà démarré")
     reponse.raise_for_status()
     return lire(identifiant)
+
+
+@app.delete("/containers/{identifiant}", status_code=204)
+def supprimer(identifiant: str):
+    conteneur = lire(identifiant)
+    reponse = session.delete(
+        f"{DOCKER_API_URL}/containers/{conteneur['id']}",
+        params={"force": "true"},
+        timeout=30,
+    )
+    reponse.raise_for_status()
+    return Response(status_code=204)
