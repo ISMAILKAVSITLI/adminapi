@@ -89,3 +89,16 @@ def arreter(identifiant: str):
         raise HTTPException(status_code=409, detail="Le conteneur est déjà arrêté")
     reponse.raise_for_status()
     return lire(identifiant)
+
+
+@app.post("/containers/{identifiant}/start")
+def start(identifiant: str):
+    conteneur = lire(identifiant)
+    reponse = session.post(
+        f"{DOCKER_API_URL}/containers/{conteneur['id']}/start",
+        timeout=30,
+    )
+    if reponse.status_code == 304:
+        raise HTTPException(status_code=409, detail="Le conteneur est déjà démarré")
+    reponse.raise_for_status()
+    return lire(identifiant)
