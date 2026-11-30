@@ -5,6 +5,7 @@ import json
 from typing import Literal
 from pydantic import BaseModel, Field
 from app.securite import exiger_lecture, exiger_admin
+from app.netbox_client import creer_vm, changer_statut, supprimer_vm
 
 DOCKER_API_URL = os.environ.get("DOCKER_API_URL", "http://127.0.0.1:2375")
 session = requests.Session()
@@ -76,6 +77,7 @@ def creer(demande: ConteneurACreer, role: str = Depends(exiger_admin)):
     reponse.raise_for_status()
     ident = reponse.json()["Id"]
     session.post(f"{DOCKER_API_URL}/containers/{ident}/start", timeout=10)
+    creer_vm(demande.name)
     return lire(ident)
 
 @app.post("/containers/{identifiant}/stop")
@@ -89,6 +91,7 @@ def arreter(identifiant: str, role: str = Depends(exiger_admin)):
     if reponse.status_code == 304:
         raise HTTPException(status_code=409, detail="Le conteneur est déjà arrêté")
     reponse.raise_for_status()
+    changer_statut(conteneur["name"], "offline")
     return lire(identifiant)
 
 
@@ -102,6 +105,7 @@ def start(identifiant: str, role: str = Depends(exiger_admin)):
     if reponse.status_code == 304:
         raise HTTPException(status_code=409, detail="Le conteneur est déjà démarré")
     reponse.raise_for_status()
+    changer_statut(conteneur["name"], "active")
     return lire(identifiant)
 
 
@@ -114,4 +118,5 @@ def supprimer(identifiant: str, role: str = Depends(exiger_admin)):
         timeout=30,
     )
     reponse.raise_for_status()
+    supprimer_vm(conteneur["name"])
     return Response(status_code=204)
