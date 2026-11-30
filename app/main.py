@@ -2,9 +2,18 @@ from fastapi import FastAPI, HTTPException
 import requests
 import os
 import json
+from typing import Literal
+from pydantic import BaseModel, Field
 
 DOCKER_API_URL = os.environ.get("DOCKER_API_URL", "http://127.0.0.1:2375")
 session = requests.Session()
+
+Image = Literal["nginx:alpine", "redis:alpine", "httpd:alpine"]
+
+
+class ConteneurACreer(BaseModel):
+    name: str = Field(pattern=r"^[a-z][a-z0-9-]{1,30}$", examples=["web1"])
+    image: Image
 
 app = FastAPI(title="API d'administration de conteneurs")
 
@@ -50,3 +59,20 @@ def lire(identifiant: str):
     etat = conteneur["State"]["Status"]
     info = {"id": conteneur["Id"], "name": nom, "image": image, "state": etat}
     return info
+
+
+@app.post("/containers", status_code=201)
+def creer(demande: ConteneurACreer):
+    corps = {"Image": demande.image, "Labels": {"adminapi.managed": "true"}}
+    reponse = session.post(
+        f"{DOCKER_API_URL}/containers/create",
+        params={"name": demande.name},
+        json=corps,
+        timeout=10,
+    )
+    if reponse.status_code == 409:
+        raise HTTPException(status_code=409, detail="Un conteneur porte déjà ce nom")
+    reponse.raise_for_status()
+    ident = reponse.json()["Id"]
+    session.post(f"{DOCKER_API_URL}/containers/{ident}/start", timeout=10)
+    return lire(ident)
